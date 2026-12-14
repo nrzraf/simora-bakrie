@@ -1,23 +1,30 @@
-# Hasil pemeriksaan — 30 Oktober 2026
+# Hasil pengujian — 14 Desember 2026
 
-- `npm test`: 12 pengujian lulus, 0 gagal (1 suite + 11 subtest).
+- `npm test`: 17 lulus, 0 gagal.
 - `npx tsc --noEmit`: lulus.
-- `npm run build`: build produksi Next.js lulus; route `/`, `/login`, `/api/[...path]` terdeteksi.
+- `npm run build`: lulus. Route `/`, `/login`, `/api/[...path]`.
+- `npm audit --omit=dev`: 0 kerentanan.
 
-Pengujian integrasi menjalankan handler API aplikasi dengan request/cookie sesi yang terpisah dan database PostgreSQL embedded PGlite. Gambar QR PNG benar-benar dibuat dan dibaca kembali oleh jsQR, lalu payload hasil pembacaan dikirim ke handler check-in. Identitas yang dikirim klien tidak dapat menggantikan identitas akun dari sesi.
+Pengujian menjalankan handler API dengan cookie sesi terpisah di atas PGlite. Gambar QR PNG dibuat dan dibaca kembali oleh jsQR, lalu hasilnya dikirim ke handler check-in.
 
-Cakupan subtest:
+## Cakupan
 
-1. Akses tanpa sesi dan mutasi dari origin lain ditolak.
-2. Registrasi memaksa role Anggota dan menolak email duplikat.
-3. Login memeriksa password dan role.
-4. Hanya Admin membuat Pengurus; input role palsu diabaikan.
+1. Akses tanpa sesi dan mutasi dari origin asing ditolak.
+2. Registrasi selalu menghasilkan Anggota; surel duplikat ditolak.
+3. Login memverifikasi kata sandi; peran diambil dari akun.
+4. Hanya Admin yang dapat membuat akun dan menghapusnya.
 5. Validasi tanggal kegiatan dan pembatasan penerbit QR.
-6. Anggota tidak menerima secret QR atau data akun peserta lain.
-7. Scan PNG melalui sesi Anggota mencatat data SQL yang terlihat oleh sesi Admin.
-8. Absensi ganda dan permintaan bersamaan tidak menambah catatan duplikat.
-9. Koreksi manual, QR yang diganti/dicabut/kedaluwarsa, dan kegiatan salah.
-10. Perubahan role mencabut sesi; logout menonaktifkan sesi di server.
-11. Rate limit tersimpan di SQL.
+6. Anggota tidak menerima token QR atau data akun lain.
+7. Pemindaian PNG mencatat kehadiran yang terlihat oleh sesi Admin.
+8. Absensi ganda dan permintaan bersamaan tidak membuat catatan duplikat.
+9. Koreksi manual, QR yang diganti, dicabut, kedaluwarsa, dan kegiatan salah.
+10. Perubahan peran mencabut sesi; logout menghapus sesi di server.
+11. Pembatasan laju tersimpan di database.
 
-Belum diverifikasi: deployment Vercel pada akun pengguna, koneksi cloud PostgreSQL, pemindaian kamera HP fisik, beban produksi, pengiriman email, serta pengujian browser end-to-end. Tidak ada klaim pengujian layanan eksternal berdasarkan uji embedded ini.
+## Diuji manual pada produksi
+
+Login 10 kali berturut-turut, empat peran, registrasi anggota, cron GET/POST, unggah dan unduh berkas proposal, serta 10 halaman tanpa luapan horizontal pada 1440 px dan 390 px.
+
+## Belum diverifikasi
+
+Pemindaian kamera pada perangkat fisik, pengiriman email sungguhan, pengujian beban, dan pengujian end-to-end peramban otomatis.

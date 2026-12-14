@@ -1,184 +1,108 @@
-# SIMORA — Next.js + PostgreSQL + Vercel
+# SIMORA
 
-Versi full-stack SIMORA. React/Next.js App Router, Tailwind CSS, lucide-react, backend Node.js API, PostgreSQL, QR Code, autentikasi berbasis sesi server.
+Sistem pengelolaan acara dan presensi QR untuk organisasi mahasiswa Universitas Bakrie.
+Next.js 16 App Router, React 19, TypeScript, PostgreSQL, sesi berbasis cookie.
 
-## Status paket
+- Produksi: https://simora-bakrie.vercel.app (region `sin1`)
+- Peran: Admin, Pengurus, Pembina, Anggota
+- Organisasi: BEM, SENAT, HMTIF, HMSIF, HMILKOM, HMM, HMPOL, HMTL, HMITP, HMTI
 
-Source code siap build untuk Vercel. Build Next.js dan 12 pengujian integrasi lulus di lingkungan pengerjaan. Database pengujian memakai PGlite (PostgreSQL embedded), bukan database cloud pengguna. Deployment Vercel dan koneksi database cloud belum diselesaikan; tidak ada URL Vercel produksi yang diklaim dalam paket ini.
+## Jalankan lokal
 
-Versi ini terpisah dari demo Sites sebelumnya. Akun/data localStorage dari demo tidak dimigrasikan otomatis. Tidak ada akun/password admin bawaan. Grafik aktivitas historis dan pengumuman masih konten contoh berlabel demo; data kegiatan, akun, QR, dan absensi berasal dari SQL. Organisasi masih katalog HIMSI/BEM/UKM Seni/Mapala.
-
-## Persiapan
-
-- Node.js 22.13+ (disarankan Node 22 LTS), npm.
-- Database PostgreSQL 16+ lokal atau layanan PostgreSQL terkelola.
-- Untuk Vercel, gunakan connection string pooler dari penyedia database jika tersedia. Jangan menambahkan prefix NEXT_PUBLIC pada DATABASE_URL.
-
-## Menjalankan lokal
-
-1. Ekstrak ZIP dan buka folder `SIMORA-Vercel-SQL`.
-2. Jalankan:
+Butuh Node.js 22.13+ dan PostgreSQL 16+.
 
 ```bash
 npm ci
-cp .env.example .env.local
-```
-
-3. Isi `.env.local`:
-
-```dotenv
-DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
-APP_URL=http://localhost:3000
-ADMIN_NAME=Administrator SIMORA
-ADMIN_EMAIL=admin@domain-anda.com
-ADMIN_PASSWORD=isi-kata-sandi-unik-minimal-12-karakter
-```
-
-Ganti seluruh nilai contoh. Connection string cloud biasanya memerlukan parameter SSL dari penyedia. Jangan menghilangkan verifikasi sertifikat.
-
-4. Buat tabel dan akun Admin pertama:
-
-```bash
-npm run db:migrate
-npm run db:admin
-```
-
-Hapus ADMIN_PASSWORD dari `.env.local` setelah akun dibuat. Perintah `db:admin` tidak mengubah akun yang sudah ada; email duplikat ditolak. Tidak ada halaman registrasi Admin.
-
-5. Opsional, masukkan 6 kegiatan contoh (tidak membuat akun contoh):
-
-```bash
-npm run db:seed
-```
-
-Seed dilewati jika tabel kegiatan sudah berisi data. Tanggal kegiatan contoh tahun 2026; sesuaikan lewat kegiatan baru untuk penggunaan nyata.
-
-6. Jalankan aplikasi:
-
-```bash
+cp .env.example .env.local   # isi DATABASE_URL dan APP_URL
+npm run db:migrate           # buat 12 tabel
+npm run db:admin             # buat akun Admin pertama
 npm run dev
 ```
 
-Buka http://localhost:3000, pilih Admin, dan masuk menggunakan akun yang baru dibuat. Anggota mendaftar sendiri; Pengurus dibuat Admin melalui menu Pengguna.
+Hapus `ADMIN_PASSWORD` dari `.env.local` setelah akun dibuat. `npm run db:seed` mengisi 6 kegiatan contoh (opsional).
 
-## Deploy ke Vercel
+## Deploy
 
-Vercel mendukung Next.js dan PostgreSQL eksternal. Panduan resmi:
+1. Import repo ke Vercel. Build `npm run build`, install `npm ci`, Node 22.x.
+2. Tambah environment variable produksi: `DATABASE_URL`, `APP_URL`, `CRON_SECRET`.
+3. Jalankan `db:migrate` dan `db:admin` dari komputer lokal yang menunjuk database cloud. Sekali saja, bukan saat build.
 
-- https://vercel.com/docs/frameworks/full-stack/nextjs
-- https://vercel.com/docs/postgres
+Gunakan connection string pooler mode transaksi (port 6543). Mode sesi dibatasi 15 koneksi dan menyebabkan 503 saat trafik naik.
 
-1. Buat repository Git milik Anda dari isi proyek ini (tanpa node_modules, .next, atau .env.local).
-2. Vercel → Add New Project → import repository tersebut.
-3. Framework: Next.js; install command `npm ci`; build command `npm run build`; Node.js 22.x. `vercel.json` sudah disertakan.
-4. Buat/hubungkan PostgreSQL melalui Vercel Marketplace (misalnya Neon) atau gunakan database PostgreSQL yang sudah Anda punya. Tinjau paket/biaya di akun Anda sebelum membuat layanan berbayar.
-5. Tambahkan environment variable Vercel:
-   - DATABASE_URL: connection string PostgreSQL/pooler, sebagai secret server.
-   - APP_URL: origin deployment final, misalnya `https://nama-proyek.vercel.app` (tanpa path).
-6. Jalankan `npm run db:migrate` dan `npm run db:admin` dari komputer Anda menggunakan `.env.local` yang menunjuk database cloud. Ini dilakukan sekali, bukan di setiap build. Jangan menyimpan password bootstrap Admin dalam environment Vercel.
-7. Deploy/redeploy dan login. Untuk Preview Deployment dengan domain berbeda, set APP_URL yang sesuai untuk environment tersebut; bila tidak diisi, server menggunakan origin request. Jangan memakai APP_URL produksi pada preview domain berbeda.
-8. Uji Admin di laptop dan Anggota di HP pada URL deployment yang sama. Kamera memerlukan HTTPS dan izin kamera pengguna.
+`vercel.json` menjadwalkan pengingat H-1 setiap `0 1 * * *` (08:00 WIB).
 
-Alternatif CLI setelah login akun Vercel di komputer Anda:
+## Peran
 
-```bash
-npx vercel login
-npx vercel link
-npx vercel env add DATABASE_URL production
-npx vercel env add APP_URL production
-npx vercel --prod
-```
+| Peran | Cakupan |
+|---|---|
+| Admin | Semua data, kelola akun semua peran, audit log |
+| Pengurus | Kegiatan, QR absensi, koreksi kehadiran, proposal |
+| Pembina | Menyetujui atau menolak proposal |
+| Anggota | RSVP dan presensi mandiri |
 
-Masukkan nilai environment melalui prompt aman CLI; jangan menulis kredensial di chat atau commit. Tidak ada Vercel token yang disertakan dalam ZIP.
-
-## Alur penggunaan
-
-### Admin
-
-- Login role Admin.
-- Pengguna → Buat akun Pengurus; password awal minimal 12 karakter.
-- Dapat mengubah role Anggota/Pengurus; akun Admin dikelola melalui provisioning server. Perubahan role mengakhiri sesi akun terkait.
-- Kelola kegiatan, status, QR dan koreksi kehadiran.
-
-### Pengurus
-
-- Login menggunakan akun buatan Admin.
-- Buat kegiatan, ubah status menjadi Berlangsung.
-- Kehadiran → pilih kegiatan → buka absensi, pilih durasi 5/15/30/60 menit.
-- Tampilkan/unduh QR atau salin kode alternatif. Menerbitkan QR baru membatalkan QR lama.
-- Pantau rekap (polling 10 detik); tutup sesi bila selesai. Status kegiatan selain Berlangsung otomatis mencabut sesi QR.
-
-### Anggota
-
-- Registrasi menghasilkan Anggota, terlepas dari field role yang dikirim klien.
-- Login, pilih kegiatan di Kehadiran, scan kamera, unggah gambar QR, atau isi kode alternatif.
-- Server memeriksa sesi akun, role, kegiatan, token, masa berlaku dan duplikasi.
-- Status Hadir, waktu WIB dan metode masuk ke database; Anggota hanya dapat membaca kehadirannya sendiri.
+Login memakai satu formulir; peran diambil dari akun, bukan dipilih pengguna.
+Registrasi mandiri selalu menghasilkan Anggota.
 
 ## Struktur
 
 ```text
-app/                         Halaman React, CSS, layout
-app/api/[...path]/route.ts    API Next.js runtime Node
-components/simora/auth.tsx    Login/registrasi terhubung API
-components/simora/attendance-qr.tsx  QR dan kamera
-server/service.ts            Validasi, otorisasi, transaksi, endpoint
-server/security.ts           Hash password, token sesi
-server/db.ts                 Pool koneksi PostgreSQL
-server/types.ts              Kontrak adapter database
-lib/api.ts                   HTTP client frontend
-lib/simora/attendance.ts      Aturan QR yang dipanggil server
- database/001_schema.sql      Skema SQL (7 tabel)
-scripts/                     Migrasi, provisioning Admin, seed opsional
-tests/backend.test.mjs        Pengujian integrasi SQL
-.env.example                 Contoh konfigurasi tanpa secret
-vercel.json                  Konfigurasi Vercel
-package-lock.json            Versi dependensi terkunci
+app/                          Halaman React dan CSS
+app/api/[...path]/route.ts    Titik masuk API (runtime Node)
+components/simora/            Komponen UI dan pemindai QR
+server/service.ts             Validasi, otorisasi, transaksi, routing
+server/security.ts            Hash scrypt, token sesi
+server/db.ts                  Pool PostgreSQL
+lib/simora/attendance.ts      Aturan tiket QR
+database/001_schema.sql       Skema 12 tabel (idempoten)
+scripts/                      Migrasi, pembuatan Admin, seed
+tests/backend.test.mjs        Pengujian integrasi
 ```
 
 ## API
 
-Semua mutasi memerlukan Origin yang sesuai dan JSON (kecuali DELETE). Endpoint selain login/register/logout memerlukan cookie sesi yang valid.
+Semua mutasi wajib `Content-Type: application/json` dan `Origin` yang cocok dengan `APP_URL`. Selain login/register/cron, wajib cookie sesi.
 
-| Endpoint                           | Metode        | Akses                          |
-| ---------------------------------- | ------------- | ------------------------------ |
-| /api/auth/register                 | POST          | Publik; selalu Anggota         |
-| /api/auth/login                    | POST          | Publik; email/password/role    |
-| /api/auth/logout                   | POST          | Hapus sesi server              |
-| /api/auth/me                       | GET           | Akun aktif                     |
-| /api/auth/profile                  | PATCH         | Profil sendiri                 |
-| /api/state                         | GET           | Data sesuai role               |
-| /api/users                         | POST          | Admin; selalu Pengurus         |
-| /api/users/:id                     | PATCH         | Admin; ubah Anggota/Pengurus   |
-| /api/events                        | POST          | Admin/Pengurus                 |
-| /api/events/:id                    | PATCH         | Admin/Pengurus; status         |
-| /api/events/:id/qr                 | POST / DELETE | Admin/Pengurus                 |
-| /api/events/:id/checkin            | POST          | Anggota; identitas dari sesi   |
-| /api/events/:id/attendance/:userId | PATCH         | Admin/Pengurus; koreksi manual |
+| Endpoint | Metode | Akses |
+|---|---|---|
+| `auth/register` | POST | Publik; selalu Anggota |
+| `auth/login` | POST | Publik |
+| `auth/logout` | POST | Hapus sesi |
+| `auth/me` · `auth/profile` · `auth/password` | GET · PATCH · PATCH | Akun sendiri |
+| `state` | GET | Data sesuai peran |
+| `users` · `users/:id` | POST · PATCH/DELETE | Admin; semua peran |
+| `events` · `events/:id` | POST · PATCH | Admin, Pengurus |
+| `events/:id/qr` | POST / DELETE | Admin, Pengurus |
+| `events/:id/checkin` | POST | Anggota |
+| `events/:id/attendance/:userId` | PATCH | Admin, Pengurus |
+| `events/:id/register` | POST / DELETE | Anggota (RSVP) |
+| `proposals` | POST | Admin, Pengurus |
+| `proposals/:id` | DELETE | Pembuat atau Admin |
+| `proposals/:id/decide` | POST | Pembina, Admin |
+| `proposals/:id/file` | POST / GET | Lampir: pembuat atau Admin |
+| `notifications/read` | POST | Akun sendiri |
+| `audit` | GET | Admin |
+| `cron/reminder` | GET / POST | Kunci `CRON_SECRET` |
 
-## Pengamanan dan batas implementasi
+## Keamanan
 
-Password di-hash dengan scrypt + salt acak. Token sesi acak 256 bit, hash token disimpan di SQL, cookie HttpOnly/SameSite=Lax/Secure pada produksi, masa berlaku 8 jam. Query SQL memakai parameter. API memeriksa role, bukan hanya menyembunyikan tombol. Rate limit login, registrasi dan check-in disimpan di database. Transaksi + penguncian baris kegiatan + primary key gabungan attendance mencegah duplikasi check-in bersamaan. Token/kode QR tidak diberikan melalui API state kepada Anggota.
+Kata sandi di-hash dengan scrypt dan salt acak per akun. Cookie membawa token 256 bit; database hanya menyimpan SHA-256-nya. Masa berlaku sesi 8 jam, `HttpOnly`, `SameSite=Lax`, `Secure` di produksi.
 
-Rekap menggunakan polling 10 detik, bukan WebSocket. Tidak ada verifikasi email, lupa password, MFA, notifikasi email, pembatasan pengurus berdasarkan organisasi, atau migrasi akun demo otomatis. Anggota yang belum absen ditampilkan Alpha pada rekap; itu adalah default tampilan, bukan penetapan ketidakhadiran final. QR dapat difoto/dibagikan selama masa berlaku; sistem ini tidak memverifikasi lokasi fisik atau identitas biometrik. Kamera HP dan deployment cloud perlu diuji di lingkungan pengguna.
+Kueri memakai parameter. Otorisasi diperiksa di server, bukan dengan menyembunyikan tombol. Pembatasan laju disimpan di database: login 15/15 menit per akun dan 40/15 menit per IP, registrasi 5/15 menit per akun, presensi 15/menit.
 
-## Operasional database
+Presensi memakai transaksi, `SELECT … FOR UPDATE` pada kegiatan, dan kunci primer gabungan `attendance(event_id, user_id)`, sehingga absensi ganda tidak mungkin terjadi meski permintaan datang bersamaan.
 
-Cadangkan database melalui penyedia. Untuk membersihkan sesi/rate limit kedaluwarsa secara berkala, jalankan dari lingkungan database tepercaya:
+Kesalahan tak dikenal dibalas pesan generik 503; detailnya hanya masuk log server. Tidak ada `NEXT_PUBLIC_` untuk rahasia apa pun.
 
-```sql
-DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP;
-DELETE FROM rate_limits WHERE expires_at < CURRENT_TIMESTAMP;
-```
+## Batas implementasi
 
-Audit log disimpan pada tabel audit_logs. Password hash dan token sesi tidak dicetak ke log aplikasi.
+Belum ada verifikasi email, lupa kata sandi, MFA, atau pengiriman email sungguhan (`mail_log` hanya mencatat niat kirim). QR masih dapat difoto dan dibagikan selama masa berlakunya. Katalog organisasi bersifat statis, belum ada pemisahan data antar organisasi.
 
 ## Pengujian
 
 ```bash
-npm test
+npm test          # 17 pengujian integrasi
 npm run typecheck
 npm run build
 ```
 
-Pengujian memakai PostgreSQL embedded yang terisolasi; tidak perlu DATABASE_URL dan tidak mengubah database produksi. Cakupan: autentikasi, registrasi anti-elevasi role, otorisasi Pengurus, input kegiatan, pembatasan data Anggota, QR PNG encode/decode, sesi pengguna berbeda, rekap SQL bersama, duplicate/concurrent check-in, rotasi/pencabutan/expiry QR, koreksi manual, logout/revokasi sesi dan rate limit.
+Pengujian memakai PGlite terisolasi; tidak menyentuh database produksi. Hasil terakhir ada di [TEST-RESULTS.md](TEST-RESULTS.md).
